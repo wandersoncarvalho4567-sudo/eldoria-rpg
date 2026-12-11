@@ -49,16 +49,70 @@ async function createRoom(){
  try{await setDoc(doc(db,'rooms',code),initial);await setDoc(doc(db,'roomInvites',code),{roomId:code,ownerUid:user.uid,createdAt:Date.now()});listenRoom(code);}
  catch(e){roomId=null;showError(e);}
 }
-async function joinRoom(){
- const p=playerDetails();if(!p)return;
- const code=(document.getElementById('joinCode').value||'').trim().toUpperCase();if(code.length!==6){alert('Digite o código de 6 letras recebido.');return;}
- try{
-  const invite=await getDoc(doc(db,'roomInvites',code));if(!invite.exists())throw new Error('Código não encontrado. Peça para a pessoa anfitriã conferir o convite.');
-  roomId=code;
-  await updateDoc(doc(db,'rooms',code),{[`players.${user.uid}`]:{uid:user.uid,...p,joinedAt:Date.now()},updatedAt:Date.now()});
-  listenRoom(code);
- }catch(e){roomId=null;showError(e);}
+
+async function joinRoom() {
+  const p = playerDetails();
+  if (!p) return;
+
+  const code = (document.getElementById('joinCode').value || '')
+    .trim()
+    .toUpperCase();
+
+  if (code.length !== 6) {
+    alert('Digite o código de 6 letras recebido.');
+    return;
+  }
+
+  try {
+    setStatus('Verificando convite...');
+
+    const inviteRef = doc(db, 'roomInvites', code);
+    const invite = await getDoc(inviteRef);
+
+    if (!invite.exists()) {
+      throw new Error('Convite não encontrado.');
+    }
+
+    const roomRef = doc(db, 'rooms', code);
+    const roomSnap = await getDoc(roomRef);
+
+    if (!roomSnap.exists()) {
+      throw new Error('A sala não existe.');
+    }
+
+    const data = roomSnap.data();
+
+    if (data.players?.[user.uid]) {
+      roomId = code;
+      listenRoom(code);
+      return;
+    }
+
+    if (Object.keys(data.players || {}).length >= 2) {
+      throw new Error('Esta sala já está cheia.');
+    }
+
+    setStatus('Registrando segundo jogador...');
+
+    await updateDoc(roomRef, {
+      [`players.${user.uid}`]: {
+        uid: user.uid,
+        name: p.name,
+        character: p.character,
+        joinedAt: Date.now()
+      },
+      updatedAt: Date.now()
+    });
+
+    roomId = code;
+    listenRoom(code);
+
+  } catch (error) {
+    setStatus('Não foi possível entrar na sala.');
+    showError(error);
+  }
 }
+
 function listenRoom(code){if(stopRoom)stopRoom();setStatus('Conectando à sala '+code+'...');stopRoom=onSnapshot(doc(db,'rooms',code),snap=>{if(!snap.exists()){showError(new Error('Esta sala não existe mais.'));return;}roomData=snap.data();renderRoom();setStatus('Conectado à sala '+code+' • sincronização ativa');},e=>showError(e));}
 function renderRoom(){
  if(!roomData)return;const players=Object.values(roomData.players||{});const me=roomData.players?.[user.uid];
