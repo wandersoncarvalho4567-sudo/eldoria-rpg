@@ -1,6 +1,93 @@
-const $=x=>document.getElementById(x),KEY='eldoria-save';const scenes=[
-{loc:'VILA DE ARVENDELL',title:'O Encontro sob a Chuva',story:'A chuva cai sobre os telhados de Arvendell. Dentro da hospedaria O Último Dragão, você descansa quando uma viajante desconhecida entra, trazendo uma bolsa apertada contra o peito.\n\nUm estrondo sacode a praça. Um cavaleiro de armadura negra surge sob a chuva: “Entreguem a chave... ou esta vila desaparecerá antes do amanhecer.” O estalajadeiro empalidece. “Vocês carregam algo marcado com o símbolo de um dragão?” Um brilho azul pulsa junto ao seu peito.',choices:[['Observar o cavaleiro e procurar uma fraqueza','Você percebe uma rachadura luminosa na armadura do estranho.'],['Proteger a pessoa desconhecida','Você se coloca entre a ameaça e a outra viajante. Ela nota seu gesto e confia um pouco mais em você.'],['Perguntar ao estalajadeiro sobre a chave','Ele sussurra: “A chave abre o Santuário do Primeiro Cristal.”'],['Desafiar o cavaleiro','Você avança, mas uma onda de energia o lança contra uma mesa. Você perde 2 pontos de vida.',-2]]},
-{loc:'HOSPEDARIA O ÚLTIMO DRAGÃO',title:'O Símbolo Desperta',story:'O objeto marcado com o dragão responde ao brilho do outro. Duas luzes se unem e projetam no chão o mapa de uma floresta ao norte. O cavaleiro recua: “Então a profecia era verdadeira...”\n\nSua companheira de viagem se aproxima: “Não sei quem você é, mas acho que nossos caminhos estão ligados.” Lá fora, passos metálicos cercam a hospedaria.',choices:[['Sair pelos fundos com a outra pessoa','Vocês escapam para um beco estreito. A confiança entre vocês aumenta.'],['Ajudar o estalajadeiro a proteger os viajantes','Vocês barricam as janelas. O estalajadeiro entrega uma poção de cura.'],['Perguntar o que ela está escondendo','Ela mostra um medalhão com o mesmo símbolo: “Eu também estou tentando entender.”']]},
-{loc:'ESTRADA DA FLORESTA DE NYM',title:'A Estrada dos Sussurros',story:'A madrugada chega fria. A trilha para a Floresta de Nym está coberta por névoa. Entre as árvores, pequenas luzes azuis se movem. Um som de galhos quebrando vem da mata. Uma criatura de olhos prateados aparece, mas não ataca. Ela carrega uma flecha atravessada na pata.',choices:[['Ajudar a criatura','Ela permite que você retire a flecha e deixa cair uma pedra rúnica.'],['Manter distância e preparar a arma','A criatura foge para a mata. Você evita o risco, mas perde uma possível aliada.'],['Pedir ajuda à companheira para acalmá-la','Trabalhando juntos, vocês conquistam a confiança da criatura.']]},
-{loc:'CLAREIRA DAS RUNAS',title:'A Clareira das Runas',story:'Quatro pedras antigas cercam um pedestal vazio. As runas brilham quando vocês se aproximam. Uma voz ecoa: “O primeiro cristal não responde à força. Ele desperta quando dois viajantes escolhem confiar um no outro.” No pedestal há duas marcas de mãos.',choices:[['Estender a mão e convidar sua companheira','As marcas brilham. Uma ponte de luz surge entre as pedras.'],['Examinar as runas','Você decifra: “A verdade abre o caminho; a ganância o sela.”'],['Procurar uma passagem alternativa','Você encontra uma passagem estreita do outro lado da clareira.']]},
-{loc:'SANTUÁRIO DO PRIMEIRO CRISTAL',title:'O Primeiro Juramento',story:'Dentro da colina, um cristal azul flutua sobre um altar, cercado por raízes de prata. Uma sombra se ergue: o Guardião do Santuário. “Quem deseja levar o cristal deve responder: o que torna duas pessoas dignas de caminhar lado a lado?”',choices:[['Responder: confiança, mesmo quando o caminho é incerto','O guardião abaixa a cabeça. O cristal pousa suavemente em suas mãos.'],['Responder: coragem para proteger quem precisa','O guardião testa sua coragem. Você resiste e o cristal desperta.'],['Responder com suas próprias palavras','O guardião escuta em silêncio. Sua resposta será lembrada pelo santuário.']]}];let s={scene:0,hp:10,hero:'Alucard',name:'Aventureiro',log:[],note:''};function save(){localStorage.setItem(KEY,JSON.stringify(s))}function render(){let x=scenes[s.scene];$('who').textContent=s.hero+' · '+s.name;$('hp').textContent=s.hp;$('loc').textContent=x.loc;$('title').textContent=x.title;$('story').textContent=x.story;$('note').textContent=s.note;$('choices').innerHTML='';x.choices.forEach((c,i)=>{let b=document.createElement('button');b.textContent=(i+1)+'. '+c[0];b.onclick=()=>pick(c);$('choices').append(b)});$('log').innerHTML=s.log.map(t=>'<p></p>').join('');[...$('log').children].forEach((p,i)=>p.textContent=s.log[i])}function pick(c){if(c[2])s.hp=Math.max(1,s.hp+c[2]);s.note=c[1];s.log.unshift(s.hero+': '+c[0]+' — '+c[1]);if(s.scene<scenes.length-1)s.scene++;else s.note+='\n\nFIM DO PRIMEIRO ARCO! O primeiro cristal foi encontrado. A aventura pode continuar em uma próxima atualização.';save();render()}$('begin').onclick=()=>{s={scene:0,hp:10,hero:$('hero').value,name:$('name').value.trim()||'Aventureiro',log:[],note:''};$('start').classList.add('hidden');$('game').classList.remove('hidden');save();render()};$('resume').onclick=()=>{s=JSON.parse(localStorage.getItem(KEY));$('start').classList.add('hidden');$('game').classList.remove('hidden');render()};$('exit').onclick=()=>{$('game').classList.add('hidden');$('start').classList.remove('hidden')};$('sendfree').onclick=()=>{let t=$('free').value.trim();if(!t)return;s.log.unshift(s.hero+' tenta: '+t);s.note='Ação registrada. Escolha uma das opções da cena para avançar a história.';$('free').value='';save();render()};$('reset').onclick=()=>{if(confirm('Apagar o progresso e recomeçar?')){localStorage.removeItem(KEY);location.reload()}};if(localStorage.getItem(KEY))$('resume').classList.remove('hidden');
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+import { getAuth, signInAnonymously, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+import { getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot, runTransaction, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+
+// Configuração pública do aplicativo Web Eldoria RPG.
+const firebaseConfig = {
+  apiKey: "AIzaSyCmAls6vUXxk4vWoY0s3q7QtZJrM_faLec",
+  authDomain: "eldoria-rpg-973ad.firebaseapp.com",
+  projectId: "eldoria-rpg-973ad",
+  storageBucket: "eldoria-rpg-973ad.firebasestorage.app",
+  messagingSenderId: "164429260062",
+  appId: "1:164429260062:web:70b11b5aeb73702011950f"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+const root = document.getElementById('app');
+const statusEl = document.getElementById('status');
+let user = null, roomId = null, roomData = null, stopRoom = null;
+
+const scenes = [
+ {title:'O Chamado de Eldoria',text:'A névoa cobre a estrada de pedra. Ao longe, os sinos de uma vila tocam sem que ninguém os toque. Um corvo deixa cair um pequeno medalhão aos pés dos viajantes. Nele, duas palavras estão gravadas: “Voltem para casa”.',choices:[['Seguir até a vila de Valedouro','village'],['Investigar a floresta onde o corvo surgiu','forest']]},
+ {title:'A Vila Silenciosa',text:'As portas estão abertas, mas não há moradores nas ruas. Na praça, uma menina segura uma lanterna azul. Ela aponta para a antiga torre e sussurra: “A luz está chamando por vocês”.',choices:[['Acompanhar a menina até a torre','tower'],['Procurar pistas nas casas vazias','houses']]},
+ {title:'A Floresta dos Ecos',text:'As árvores sussurram lembranças que não pertencem aos viajantes. Entre as raízes, vocês encontram uma passagem marcada pelo mesmo símbolo do medalhão.',choices:[['Descer pela passagem subterrânea','crypt'],['Marcar o local e voltar à vila','village']]},
+ {title:'O Segredo da Torre',text:'No alto da torre, uma esfera de luz pulsa como um coração. Uma voz antiga oferece uma escolha: revelar a verdade sobre a névoa ou proteger a vila de um perigo que se aproxima.',choices:[['Descobrir a verdade sobre a névoa','truth'],['Proteger a vila primeiro','protect']]},
+ {title:'O Juramento dos Viajantes',text:'A luz se divide em duas chamas, uma para cada viajante. O medalhão finalmente se abre: Eldoria não precisa de um herói solitário, mas de dois corações dispostos a caminhar lado a lado. A jornada está apenas começando.',choices:[['Continuar explorando Eldoria','continue'],['Encerrar esta primeira jornada','end']]}
+];
+
+function escapeHtml(s=''){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function setStatus(t){statusEl.textContent=t;}
+function showError(e){root.insertAdjacentHTML('afterbegin',`<div class="error">${escapeHtml(e?.message||String(e))}</div>`);}
+function makeCode(){return Math.random().toString(36).slice(2,8).toUpperCase();}
+function renderHome(){
+ root.innerHTML=`<div class="hero"><p class="eyebrow">A JORNADA COMEÇA AQUI</p><h2>Dois viajantes. Uma só aventura.</h2><p>Crie uma sala e convide sua companheira com um código. As escolhas feitas por qualquer jogador aparecem para os dois em tempo real.</p></div>
+ <label class="field">Seu nome de aventureiro<input id="playerName" maxlength="18" placeholder="Ex.: Alucard" /></label>
+ <label class="field">Escolha seu personagem<select id="character"><option value="Alucard">Alucard</option><option value="Max">Max</option></select></label>
+ <button id="createRoom">Criar nova aventura</button>
+ <div class="storybox"><label class="field">Já recebeu um código de convite?</label><input id="joinCode" maxlength="6" placeholder="CÓDIGO DA SALA" style="text-transform:uppercase;text-align:center;letter-spacing:4px"/><button class="secondary" id="joinRoom">Entrar na aventura</button></div>
+ <p class="small">A conexão usa autenticação anônima do Firebase. Não é necessário cadastrar e-mail.</p>`;
+ document.getElementById('createRoom').onclick=createRoom;
+ document.getElementById('joinRoom').onclick=joinRoom;
+}
+function playerDetails(){const name=document.getElementById('playerName')?.value.trim();const character=document.getElementById('character')?.value;if(!name){alert('Digite seu nome de aventureiro.');return null;}return {name,character};}
+async function createRoom(){
+ const p=playerDetails();if(!p)return;
+ const code=makeCode();roomId=code;
+ const initial={code,hostUid:user.uid,players:{[user.uid]:{uid:user.uid,...p,joinedAt:Date.now()}},sceneIndex:0,history:[],lastChoice:null,createdAt:Date.now(),updatedAt:Date.now()};
+ try{await setDoc(doc(db,'rooms',code),initial);await setDoc(doc(db,'roomInvites',code),{roomId:code,ownerUid:user.uid,createdAt:Date.now()});listenRoom(code);}
+ catch(e){roomId=null;showError(e);}
+}
+async function joinRoom(){
+ const p=playerDetails();if(!p)return;
+ const code=(document.getElementById('joinCode').value||'').trim().toUpperCase();if(code.length!==6){alert('Digite o código de 6 letras recebido.');return;}
+ try{
+  const invite=await getDoc(doc(db,'roomInvites',code));if(!invite.exists())throw new Error('Código não encontrado. Peça para a pessoa anfitriã conferir o convite.');
+  roomId=code;
+  await updateDoc(doc(db,'rooms',code),{[`players.${user.uid}`]:{uid:user.uid,...p,joinedAt:Date.now()},updatedAt:Date.now()});
+  listenRoom(code);
+ }catch(e){roomId=null;showError(e);}
+}
+function listenRoom(code){if(stopRoom)stopRoom();setStatus('Conectando à sala '+code+'...');stopRoom=onSnapshot(doc(db,'rooms',code),snap=>{if(!snap.exists()){showError(new Error('Esta sala não existe mais.'));return;}roomData=snap.data();renderRoom();setStatus('Conectado à sala '+code+' • sincronização ativa');},e=>showError(e));}
+function renderRoom(){
+ if(!roomData)return;const players=Object.values(roomData.players||{});const me=roomData.players?.[user.uid];
+ if(!me){root.innerHTML='<p>Você não está mais nesta sala.</p>';return;}
+ const scene=scenes[Math.min(roomData.sceneIndex||0,scenes.length-1)];
+ const playerHtml=players.map(p=>`<div class="player"><strong>${escapeHtml(p.name)}</strong> <span class="tag">${escapeHtml(p.character)}</span> ${p.uid===roomData.hostUid?'<span class="tag">Anfitrião</span>':''}</div>`).join('');
+ const history=(roomData.history||[]).slice(-6).reverse().map(h=>`<div class="log-item"><strong>${escapeHtml(h.playerName)}</strong> escolheu: ${escapeHtml(h.choiceText)}</div>`).join('')||'<p class="small">As decisões da aventura aparecerão aqui.</p>';
+ root.innerHTML=`<div class="row" style="align-items:center"><div><p class="eyebrow">SALA DE AVENTURA</p><div class="code">${escapeHtml(roomData.code)}</div></div><div><p class="small">Compartilhe este código com sua companheira para ela entrar na mesma história.</p><button class="secondary" id="copyCode">Copiar código</button></div></div>
+ <div class="storybox"><p class="eyebrow">VIAJANTES (${players.length}/2)</p>${playerHtml}</div>
+ ${players.length<2?'<div class="notice">Aguardando o segundo viajante entrar. Envie o código da sala!</div>':''}
+ <div class="storybox"><div class="scene-meta">Capítulo ${Math.min((roomData.sceneIndex||0)+1,scenes.length)} • Aventura compartilhada</div><h2 class="scene-title">${escapeHtml(scene.title)}</h2><p class="story">${escapeHtml(scene.text)}</p></div>
+ <p class="small">Qual será a próxima decisão, ${escapeHtml(me.name)}?</p>
+ <div id="choices">${scene.choices.map(([label,key])=>`<button class="choice" data-choice="${escapeHtml(key)}" data-label="${escapeHtml(label)}">${escapeHtml(label)}</button>`).join('')}</div>
+ <div class="log"><p class="eyebrow">DIÁRIO DA JORNADA</p>${history}</div>
+ <button class="secondary" id="leaveRoom">Sair desta sala</button>
+ <p class="small">Quando alguém escolhe, a cena avança para os dois jogadores. Evitem tocar em duas escolhas ao mesmo tempo.</p>`;
+ document.getElementById('copyCode').onclick=async()=>{try{await navigator.clipboard.writeText(roomData.code);alert('Código copiado! Envie para sua companheira.');}catch{alert('Código da sala: '+roomData.code);}};
+ document.querySelectorAll('[data-choice]').forEach(b=>b.onclick=()=>choose(b.dataset.choice,b.dataset.label));
+ document.getElementById('leaveRoom').onclick=()=>{if(stopRoom)stopRoom();stopRoom=null;roomId=null;roomData=null;renderHome();setStatus('Você saiu da sala.');};
+}
+async function choose(choiceKey,choiceText){
+ const expectedIndex=roomData.sceneIndex||0;const scene=scenes[Math.min(expectedIndex,scenes.length-1)];
+ document.querySelectorAll('[data-choice]').forEach(b=>b.disabled=true);
+ try{
+  await runTransaction(db,async tx=>{const ref=doc(db,'rooms',roomId);const snap=await tx.get(ref);if(!snap.exists())throw new Error('Sala não encontrada.');const data=snap.data();if((data.sceneIndex||0)!==expectedIndex)throw new Error('A outra pessoa acabou de escolher. A história já foi atualizada!');const player=data.players?.[user.uid];if(!player)throw new Error('Você não faz parte desta sala.');const history=[...(data.history||[]),{sceneTitle:scene.title,choiceKey,choiceText,playerName:player.name,playerUid:user.uid,at:Date.now()}];const nextIndex=choiceKey==='end'?scenes.length-1:Math.min(expectedIndex+1,scenes.length-1);tx.update(ref,{sceneIndex:nextIndex,history,lastChoice:{choiceKey,choiceText,playerName:player.name,playerUid:user.uid},updatedAt:Date.now()});
+  });
+ }catch(e){showError(e);if(roomData)renderRoom();}
+}
+
+setStatus('Autenticando jogador...');
+signInAnonymously(auth).catch(e=>{setStatus('Falha na autenticação.');showError(e);});
+onAuthStateChanged(auth,logged=>{if(logged){user=logged;setStatus('Conectado ao reino.');renderHome();}else{setStatus('Aguardando autenticação...');}});
