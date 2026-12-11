@@ -87,7 +87,6 @@ async function choose(choiceKey,choiceText){
   });
  }catch(e){showError(e);if(roomData)renderRoom();}
 }
-
 setStatus('Autenticando jogador...');
 signInAnonymously(auth).catch(e=>{setStatus('Falha na autenticação.');showError(e);});
 onAuthStateChanged(auth,logged=>{if(logged){user=logged;setStatus('Conectado ao reino.');renderHome();}else{setStatus('Aguardando autenticação...');}});
