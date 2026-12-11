@@ -1,0 +1,93 @@
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+import { getAuth, signInAnonymously, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+import { getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot, runTransaction, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+
+// Configuração pública do aplicativo Web Eldoria RPG.
+const firebaseConfig = {
+  apiKey: "AIzaSyCmAls6vUXxk4vWoY0s3q7QtZJrM_faLec",
+  authDomain: "eldoria-rpg-973ad.firebaseapp.com",
+  projectId: "eldoria-rpg-973ad",
+  storageBucket: "eldoria-rpg-973ad.firebasestorage.app",
+  messagingSenderId: "164429260062",
+  appId: "1:164429260062:web:70b11b5aeb73702011950f"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+const root = document.getElementById('app');
+const statusEl = document.getElementById('status');
+let user = null, roomId = null, roomData = null, stopRoom = null;
+
+const scenes = [
+ {title:'O Chamado de Eldoria',text:'A névoa cobre a estrada de pedra. Ao longe, os sinos de uma vila tocam sem que ninguém os toque. Um corvo deixa cair um pequeno medalhão aos pés dos viajantes. Nele, duas palavras estão gravadas: “Voltem para casa”.',choices:[['Seguir até a vila de Valedouro','village'],['Investigar a floresta onde o corvo surgiu','forest']]},
+ {title:'A Vila Silenciosa',text:'As portas estão abertas, mas não há moradores nas ruas. Na praça, uma menina segura uma lanterna azul. Ela aponta para a antiga torre e sussurra: “A luz está chamando por vocês”.',choices:[['Acompanhar a menina até a torre','tower'],['Procurar pistas nas casas vazias','houses']]},
+ {title:'A Floresta dos Ecos',text:'As árvores sussurram lembranças que não pertencem aos viajantes. Entre as raízes, vocês encontram uma passagem marcada pelo mesmo símbolo do medalhão.',choices:[['Descer pela passagem subterrânea','crypt'],['Marcar o local e voltar à vila','village']]},
+ {title:'O Segredo da Torre',text:'No alto da torre, uma esfera de luz pulsa como um coração. Uma voz antiga oferece uma escolha: revelar a verdade sobre a névoa ou proteger a vila de um perigo que se aproxima.',choices:[['Descobrir a verdade sobre a névoa','truth'],['Proteger a vila primeiro','protect']]},
+ {title:'O Juramento dos Viajantes',text:'A luz se divide em duas chamas, uma para cada viajante. O medalhão finalmente se abre: Eldoria não precisa de um herói solitário, mas de dois corações dispostos a caminhar lado a lado. A jornada está apenas começando.',choices:[['Continuar explorando Eldoria','continue'],['Encerrar esta primeira jornada','end']]}
+];
+
+function escapeHtml(s=''){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function setStatus(t){statusEl.textContent=t;}
+function showError(e){root.insertAdjacentHTML('afterbegin',`<div class="error">${escapeHtml(e?.message||String(e))}</div>`);}
+function makeCode(){return Math.random().toString(36).slice(2,8).toUpperCase();}
+function renderHome(){
+ root.innerHTML=`<div class="hero"><p class="eyebrow">A JORNADA COMEÇA AQUI</p><h2>Dois viajantes. Uma só aventura.</h2><p>Crie uma sala e convide sua companheira com um código. As escolhas feitas por qualquer jogador aparecem para os dois em tempo real.</p></div>
+ <label class="field">Seu nome de aventureiro<input id="playerName" maxlength="18" placeholder="Ex.: Alucard" /></label>
+ <label class="field">Escolha seu personagem<select id="character"><option value="Alucard">Alucard</option><option value="Max">Max</option></select></label>
+ <button id="createRoom">Criar nova aventura</button>
+ <div class="storybox"><label class="field">Já recebeu um código de convite?</label><input id="joinCode" maxlength="6" placeholder="CÓDIGO DA SALA" style="text-transform:uppercase;text-align:center;letter-spacing:4px"/><button class="secondary" id="joinRoom">Entrar na aventura</button></div>
+ <p class="small">A conexão usa autenticação anônima do Firebase. Não é necessário cadastrar e-mail.</p>`;
+ document.getElementById('createRoom').onclick=createRoom;
+ document.getElementById('joinRoom').onclick=joinRoom;
+}
+function playerDetails(){const name=document.getElementById('playerName')?.value.trim();const character=document.getElementById('character')?.value;if(!name){alert('Digite seu nome de aventureiro.');return null;}return {name,character};}
+async function createRoom(){
+ const p=playerDetails();if(!p)return;
+ const code=makeCode();roomId=code;
+ const initial={code,hostUid:user.uid,players:{[user.uid]:{uid:user.uid,...p,joinedAt:Date.now()}},sceneIndex:0,history:[],lastChoice:null,createdAt:Date.now(),updatedAt:Date.now()};
+ try{await setDoc(doc(db,'rooms',code),initial);await setDoc(doc(db,'roomInvites',code),{roomId:code,ownerUid:user.uid,createdAt:Date.now()});listenRoom(code);}
+ catch(e){roomId=null;showError(e);}
+}
+async function joinRoom(){
+ const p=playerDetails();if(!p)return;
+ const code=(document.getElementById('joinCode').value||'').trim().toUpperCase();if(code.length!==6){alert('Digite o código de 6 letras recebido.');return;}
+ try{
+  const invite=await getDoc(doc(db,'roomInvites',code));if(!invite.exists())throw new Error('Código não encontrado. Peça para a pessoa anfitriã conferir o convite.');
+  roomId=code;
+  await updateDoc(doc(db,'rooms',code),{[`players.${user.uid}`]:{uid:user.uid,...p,joinedAt:Date.now()},updatedAt:Date.now()});
+  listenRoom(code);
+ }catch(e){roomId=null;showError(e);}
+}
+function listenRoom(code){if(stopRoom)stopRoom();setStatus('Conectando à sala '+code+'...');stopRoom=onSnapshot(doc(db,'rooms',code),snap=>{if(!snap.exists()){showError(new Error('Esta sala não existe mais.'));return;}roomData=snap.data();renderRoom();setStatus('Conectado à sala '+code+' • sincronização ativa');},e=>showError(e));}
+function renderRoom(){
+ if(!roomData)return;const players=Object.values(roomData.players||{});const me=roomData.players?.[user.uid];
+ if(!me){root.innerHTML='<p>Você não está mais nesta sala.</p>';return;}
+ const scene=scenes[Math.min(roomData.sceneIndex||0,scenes.length-1)];
+ const playerHtml=players.map(p=>`<div class="player"><strong>${escapeHtml(p.name)}</strong> <span class="tag">${escapeHtml(p.character)}</span> ${p.uid===roomData.hostUid?'<span class="tag">Anfitrião</span>':''}</div>`).join('');
+ const history=(roomData.history||[]).slice(-6).reverse().map(h=>`<div class="log-item"><strong>${escapeHtml(h.playerName)}</strong> escolheu: ${escapeHtml(h.choiceText)}</div>`).join('')||'<p class="small">As decisões da aventura aparecerão aqui.</p>';
+ root.innerHTML=`<div class="row" style="align-items:center"><div><p class="eyebrow">SALA DE AVENTURA</p><div class="code">${escapeHtml(roomData.code)}</div></div><div><p class="small">Compartilhe este código com sua companheira para ela entrar na mesma história.</p><button class="secondary" id="copyCode">Copiar código</button></div></div>
+ <div class="storybox"><p class="eyebrow">VIAJANTES (${players.length}/2)</p>${playerHtml}</div>
+ ${players.length<2?'<div class="notice">Aguardando o segundo viajante entrar. Envie o código da sala!</div>':''}
+ <div class="storybox"><div class="scene-meta">Capítulo ${Math.min((roomData.sceneIndex||0)+1,scenes.length)} • Aventura compartilhada</div><h2 class="scene-title">${escapeHtml(scene.title)}</h2><p class="story">${escapeHtml(scene.text)}</p></div>
+ <p class="small">Qual será a próxima decisão, ${escapeHtml(me.name)}?</p>
+ <div id="choices">${scene.choices.map(([label,key])=>`<button class="choice" data-choice="${escapeHtml(key)}" data-label="${escapeHtml(label)}">${escapeHtml(label)}</button>`).join('')}</div>
+ <div class="log"><p class="eyebrow">DIÁRIO DA JORNADA</p>${history}</div>
+ <button class="secondary" id="leaveRoom">Sair desta sala</button>
+ <p class="small">Quando alguém escolhe, a cena avança para os dois jogadores. Evitem tocar em duas escolhas ao mesmo tempo.</p>`;
+ document.getElementById('copyCode').onclick=async()=>{try{await navigator.clipboard.writeText(roomData.code);alert('Código copiado! Envie para sua companheira.');}catch{alert('Código da sala: '+roomData.code);}};
+ document.querySelectorAll('[data-choice]').forEach(b=>b.onclick=()=>choose(b.dataset.choice,b.dataset.label));
+ document.getElementById('leaveRoom').onclick=()=>{if(stopRoom)stopRoom();stopRoom=null;roomId=null;roomData=null;renderHome();setStatus('Você saiu da sala.');};
+}
+async function choose(choiceKey,choiceText){
+ const expectedIndex=roomData.sceneIndex||0;const scene=scenes[Math.min(expectedIndex,scenes.length-1)];
+ document.querySelectorAll('[data-choice]').forEach(b=>b.disabled=true);
+ try{
+  await runTransaction(db,async tx=>{const ref=doc(db,'rooms',roomId);const snap=await tx.get(ref);if(!snap.exists())throw new Error('Sala não encontrada.');const data=snap.data();if((data.sceneIndex||0)!==expectedIndex)throw new Error('A outra pessoa acabou de escolher. A história já foi atualizada!');const player=data.players?.[user.uid];if(!player)throw new Error('Você não faz parte desta sala.');const history=[...(data.history||[]),{sceneTitle:scene.title,choiceKey,choiceText,playerName:player.name,playerUid:user.uid,at:Date.now()}];const nextIndex=choiceKey==='end'?scenes.length-1:Math.min(expectedIndex+1,scenes.length-1);tx.update(ref,{sceneIndex:nextIndex,history,lastChoice:{choiceKey,choiceText,playerName:player.name,playerUid:user.uid},updatedAt:Date.now()});
+  });
+ }catch(e){showError(e);if(roomData)renderRoom();}
+}
+
+setStatus('Autenticando jogador...');
+signInAnonymously(auth).catch(e=>{setStatus('Falha na autenticação.');showError(e);});
+onAuthStateChanged(auth,logged=>{if(logged){user=logged;setStatus('Conectado ao reino.');renderHome();}else{setStatus('Aguardando autenticação...');}});
