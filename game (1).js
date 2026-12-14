@@ -65,12 +65,49 @@ function renderHome(){
  document.getElementById('joinRoom').onclick=joinRoom;
 }
 function playerDetails(){const name=document.getElementById('playerName')?.value.trim();const character=document.getElementById('character')?.value;if(!name){alert('Digite seu nome de aventureiro.');return null;}return {name,character};}
-async function createRoom(){
- const p=playerDetails();if(!p)return;
- const code=makeCode();roomId=code;
- const initial={code,hostUid:user.uid,players:{[user.uid]:{uid:user.uid,...p,joinedAt:Date.now()}},sceneIndex:12,history:[],lastChoice:null,createdAt:Date.now(),updatedAt:Date.now()};
- try{await setDoc(doc(db,'rooms',code),initial);await setDoc(doc(db,'roomInvites',code),{roomId:code,ownerUid:user.uid,createdAt:Date.now()});listenRoom(code);}
- catch(e){roomId=null;showError(e);}
+
+async function createRoom() {
+  const p = playerDetails();
+  if (!p) return;
+
+  const code = makeCode();
+  roomId = code;
+
+  const initial = {
+    code,
+    hostUid: user.uid,
+    players: {
+      [user.uid]: {
+        uid: user.uid,
+        ...p,
+        joinedAt: Date.now()
+      }
+    },
+    sceneIndex: 12,
+    history: [],
+    lastChoice: null,
+    createdAt: Date.now(),
+    updatedAt: Date.now()
+  };
+
+  try {
+    setStatus('Criando sala...');
+    await setDoc(doc(db, 'rooms', code), initial);
+
+    setStatus('Sala criada! Registrando convite...');
+    await setDoc(doc(db, 'roomInvites', code), {
+      roomId: code,
+      ownerUid: user.uid,
+      createdAt: Date.now()
+    });
+
+    listenRoom(code);
+
+  } catch (e) {
+    roomId = null;
+    setStatus('Erro durante a criação da sala.');
+    showError(e);
+  }
 }
 async function joinRoom(){
  const p=playerDetails();if(!p)return;
