@@ -53,9 +53,13 @@ function setStatus(t){statusEl.textContent=t;}
 function showError(e){root.insertAdjacentHTML('afterbegin',`<div class="error">${escapeHtml(e?.message||String(e))}</div>`);}
 function makeCode(){return Math.random().toString(36).slice(2,8).toUpperCase();}
 function renderHome(){
- root.innerHTML=`<div class="hero"><p class="eyebrow">A JORNADA COMEÇA AQUI</p><h2>Dois viajantes. Uma só aventura.</h2><p>Crie uma sala e convide sua companheira com um código. As escolhas feitas por qualquer jogador aparecem para os dois em tempo real.</p></div>
+ root.innerHTML=`<div class="hero"><p class="eyebrow">A JORNADA COMEÇA AQUI</p><h2>Dois viajantes. Uma só aventura.</h2><p>Crie uma sala e convide seu companheiro com um código. As escolhas aparecem para os dois em tempo real.</p></div>
  <label class="field">Seu nome de aventureiro<input id="playerName" maxlength="18" placeholder="Ex.: Alucard" /></label>
  <label class="field">Escolha seu personagem<select id="character"><option value="Alucard">Alucard</option><option value="Max">Max</option></select></label>
+ <label class="field">Escolha o capítulo inicial
+ <select id="startingChapter">
+ ${scenes.map((scene,index)=>`<option value="${index}">Capítulo ${index+1} — ${escapeHtml(scene.title)}</option>`).join('')}
+ </select></label>
  <button id="createRoom">Criar nova aventura</button>
  <div class="storybox"><label class="field">Já recebeu um código de convite?</label><input id="joinCode" maxlength="6" placeholder="CÓDIGO DA SALA" style="text-transform:uppercase;text-align:center;letter-spacing:4px"/><button class="secondary" id="joinRoom">Entrar na aventura</button></div>
  <p class="small">A conexão usa autenticação anônima do Firebase. Não é necessário cadastrar e-mail.</p>`;
