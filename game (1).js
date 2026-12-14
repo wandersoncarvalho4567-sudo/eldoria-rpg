@@ -20,6 +20,7 @@ const statusEl = document.getElementById('status');
 let user = null, roomId = null, roomData = null, stopRoom = null;
 
 
+
 const scenes = [
  {title:'O Chamado de Eldoria',text:'A névoa cobre a estrada de pedra. Ao longe, os sinos de uma vila tocam sem que ninguém os toque. Um corvo deixa cair um pequeno medalhão aos pés dos viajantes. Nele, duas palavras estão gravadas: “Voltem para casa”.',choices:[['Seguir até a vila de Valedouro','village'],['Investigar a floresta onde o corvo surgiu','forest']]},
  {title:'A Vila Silenciosa',text:'As portas estão abertas, mas não há moradores nas ruas. Na praça, uma menina segura uma lanterna azul. Ela aponta para a antiga torre e sussurra: “A luz está chamando por vocês”.',choices:[['Acompanhar a menina até a torre','tower'],['Procurar pistas nas casas vazias','houses']]},
@@ -34,6 +35,7 @@ const scenes = [
  {title:'O Coração das Sombras',text:'No salão central, um núcleo negro pulsa como um coração. A escuridão oferece poder em troca da liberdade de Eldoria. Os viajantes precisam decidir o destino daquela força.',choices:[['Purificar o núcleo com a luz','purify_core'],['Destruir o núcleo','break_core']]},
  {title:'O Último Juramento',text:'O céu de Eldoria se abre sobre uma imensa fenda de sombras. O medalhão brilha pela última vez. Diante do portal, os dois viajantes compreendem que o destino do reino depende do juramento que farão juntos.',choices:[['Selar a fenda para sempre','seal_rift'],['Abraçar a luz e libertar Eldoria','embrace_light']]}
 ];
+
 
 function escapeHtml(s=''){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function setStatus(t){statusEl.textContent=t;}
@@ -53,7 +55,7 @@ function playerDetails(){const name=document.getElementById('playerName')?.value
 async function createRoom(){
  const p=playerDetails();if(!p)return;
  const code=makeCode();roomId=code;
- const initial={code,hostUid:user.uid,players:{[user.uid]:{uid:user.uid,...p,joinedAt:Date.now()}},sceneIndex:0,history:[],lastChoice:null,createdAt:Date.now(),updatedAt:Date.now()};
+ const initial={code,hostUid:user.uid,players:{[user.uid]:{uid:user.uid,...p,joinedAt:Date.now()}},sceneIndex:5,history:[],lastChoice:null,createdAt:Date.now(),updatedAt:Date.now()};
  try{await setDoc(doc(db,'rooms',code),initial);await setDoc(doc(db,'roomInvites',code),{roomId:code,ownerUid:user.uid,createdAt:Date.now()});listenRoom(code);}
  catch(e){roomId=null;showError(e);}
 }
