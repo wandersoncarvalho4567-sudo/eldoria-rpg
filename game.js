@@ -407,6 +407,7 @@ async function rollDice(){
  }
 }
 
+
 async function choose(choiceKey,choiceText){
  const expectedIndex=roomData.sceneIndex||0;
  const scene=scenes[Math.min(expectedIndex,scenes.length-1)];
@@ -434,6 +435,38 @@ async function choose(choiceKey,choiceText){
    if(!dice||dice.sceneIndex!==expectedIndex)
     throw new Error('É necessário rolar os dados antes de escolher.');
 
+   const players={...data.players};
+
+   const currentHp=Number.isFinite(player.hp)?player.hp:100;
+   const maxHp=Number.isFinite(player.maxHp)?player.maxHp:100;
+
+   let hpChange=0;
+   let hpMessage='';
+
+   if(dice.value===1){
+    hpChange=-20;
+    hpMessage='Falha crítica: perdeu 20 pontos de vida.';
+   }else if(dice.value>=2&&dice.value<=9){
+    hpChange=-10;
+    hpMessage='Falha: perdeu 10 pontos de vida.';
+   }else if(dice.value>=10&&dice.value<=14){
+    hpMessage='Sucesso parcial: manteve seus pontos de vida.';
+   }else if(dice.value>=15&&dice.value<=19){
+    hpChange=5;
+    hpMessage='Sucesso: recuperou 5 pontos de vida.';
+   }else if(dice.value===20){
+    hpChange=10;
+    hpMessage='Sucesso crítico: recuperou 10 pontos de vida.';
+   }
+
+   const newHp=Math.max(0,Math.min(maxHp,currentHp+hpChange));
+
+   players[user.uid]={
+    ...player,
+    hp:newHp,
+    maxHp
+   };
+
    const history=[
     ...(data.history||[]),
     {
@@ -444,6 +477,10 @@ async function choose(choiceKey,choiceText){
      playerUid:user.uid,
      diceValue:dice.value,
      diceOutcome:diceOutcome(dice.value),
+     hpBefore:currentHp,
+     hpAfter:newHp,
+     hpChange:newHp-currentHp,
+     hpMessage,
      at:Date.now()
     }
    ];
@@ -453,6 +490,7 @@ async function choose(choiceKey,choiceText){
     :Math.min(expectedIndex+1,scenes.length-1);
 
    tx.update(ref,{
+    players,
     sceneIndex:nextIndex,
     history,
     lastChoice:{
