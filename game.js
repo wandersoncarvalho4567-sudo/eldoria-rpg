@@ -195,6 +195,7 @@ async function joinRoom() {
 
 function listenRoom(code){if(stopRoom)stopRoom();setStatus('Conectando à sala '+code+'...');stopRoom=onSnapshot(doc(db,'rooms',code),snap=>{if(!snap.exists()){showError(new Error('Esta sala não existe mais.'));return;}roomData=snap.data();renderRoom();setStatus('Conectado à sala '+code+' • sincronização ativa');},e=>showError(e));}
 
+
 function renderRoom(){
  if(!roomData)return;
 
@@ -211,9 +212,47 @@ function renderRoom(){
  const dice=roomData.diceRoll;
  const hasRoll=dice && dice.sceneIndex===sceneIndex;
 
- const playerHtml=players.map(p=>
-  `<div class="player"><strong>${escapeHtml(p.name)}</strong> <span class="tag">${escapeHtml(p.character)}</span> ${p.uid===roomData.hostUid?'<span class="tag">Anfitrião</span>':''}</div>`
- ).join('');
+ const playerHtml=players.map(p=>{
+  const hp=Number.isFinite(p.hp)?p.hp:100;
+  const maxHp=Number.isFinite(p.maxHp)?p.maxHp:100;
+  const percent=Math.max(0,Math.min(100,(hp/maxHp)*100));
+
+  return `
+   <div class="player" style="margin-bottom:14px">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+     <div>
+      <strong>${escapeHtml(p.name)}</strong>
+      <span class="tag">${escapeHtml(p.character)}</span>
+      ${p.uid===roomData.hostUid?'<span class="tag">Anfitrião</span>':''}
+     </div>
+     <strong>❤️ ${hp}/${maxHp}</strong>
+    </div>
+    <div style="height:10px;background:#292929;border-radius:20px;overflow:hidden;margin-top:8px">
+     <div style="height:100%;width:${percent}%;background:${percent<=25?'#d9534f':'#42a66c'};border-radius:20px;transition:width .3s"></div>
+    </div>
+   </div>
+  `;
+ }).join('');
+
+ const inventory=Array.isArray(roomData.inventory)?roomData.inventory:[];
+
+ const inventoryHtml=inventory.length
+  ? inventory.map(item=>`
+     <div class="log-item">
+      <strong>🎒 ${escapeHtml(item.name||item.itemName||'Item desconhecido')}</strong>
+      <p class="small">${escapeHtml(item.description||'Item coletado durante a aventura.')}</p>
+      <p class="small">Quantidade: ${Number(item.quantity)||1}</p>
+     </div>
+    `).join('')
+  : '<p class="small">Ainda não encontramos itens. Nossa jornada está apenas começando!</p>';
+
+ const inventoryLog=(Array.isArray(roomData.inventoryLog)?roomData.inventoryLog:[])
+  .slice(-5).reverse().map(item=>`
+   <div class="log-item">
+    <strong>${escapeHtml(item.playerName||'Viajante')}</strong>
+    <p class="small">${escapeHtml(item.action||'Recebeu')} ${escapeHtml(item.itemName||item.name||'um item')} — Quantidade: ${Number(item.quantity)||1}</p>
+   </div>
+  `).join('')||'<p class="small">As conquistas com itens aparecerão aqui.</p>';
 
  const history=(roomData.history||[]).slice(-6).reverse().map(h=>
   `<div class="log-item">
@@ -256,6 +295,16 @@ function renderRoom(){
  ${players.length<2?'<div class="notice">Aguardando o segundo viajante entrar. Envie o código da sala!</div>':''}
 
  <div class="storybox">
+  <p class="eyebrow">🎒 INVENTÁRIO COMPARTILHADO</p>
+  <h2 class="scene-title">Itens dos viajantes</h2>
+  <p class="small">Tudo o que Alucard e Max encontrarem ficará registrado aqui.</p>
+  ${inventoryHtml}
+  <div class="divider"></div>
+  <p class="eyebrow">ÚLTIMAS CONQUISTAS</p>
+  ${inventoryLog}
+ </div>
+
+ <div class="storybox">
   <div class="scene-meta">Capítulo ${sceneIndex+1} • Aventura compartilhada</div>
   <h2 class="scene-title">${escapeHtml(scene.title)}</h2>
   <p class="story">${escapeHtml(scene.text)}</p>
@@ -277,7 +326,7 @@ function renderRoom(){
  </div>
 
  <button class="secondary" id="leaveRoom">Sair desta sala</button>
- <p class="small">As rolagens e decisões são compartilhadas entre os viajantes.</p>
+ <p class="small">As rolagens, vidas, itens e decisões são compartilhados entre os viajantes.</p>
  `;
 
  document.getElementById('copyCode').onclick=async()=>{
