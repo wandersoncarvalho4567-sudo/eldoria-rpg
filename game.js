@@ -67,13 +67,62 @@ function renderHome(){
  document.getElementById('joinRoom').onclick=joinRoom;
 }
 function playerDetails(){const name=document.getElementById('playerName')?.value.trim();const character=document.getElementById('character')?.value;if(!name){alert('Digite seu nome de aventureiro.');return null;}return {name,character};}
+
 async function createRoom(){
- const p=playerDetails();if(!p)return;
- const code=makeCode();roomId=code;
- const initial={code,hostUid:user.uid,players:{[user.uid]:{uid:user.uid,...p,joinedAt:Date.now()}},sceneIndex:12,history:[],lastChoice:null,createdAt:Date.now(),updatedAt:Date.now()};
- try{await setDoc(doc(db,'rooms',code),initial);await setDoc(doc(db,'roomInvites',code),{roomId:code,ownerUid:user.uid,createdAt:Date.now()});listenRoom(code);}
- catch(e){roomId=null;showError(e);}
+ const p=playerDetails();
+ if(!p)return;
+
+ const chapterSelect=document.getElementById('startingChapter');
+ const selectedChapter=Number(chapterSelect?.value);
+
+ if(!Number.isInteger(selectedChapter)||selectedChapter<0||selectedChapter>=scenes.length){
+   showError(new Error('Selecione um capítulo válido.'));
+   return;
+ }
+
+ const code=makeCode();
+ roomId=code;
+
+ const initial={
+   code,
+   hostUid:user.uid,
+   players:{
+     [user.uid]:{
+       uid:user.uid,
+       ...p,
+       joinedAt:Date.now()
+     }
+   },
+   sceneIndex:selectedChapter,
+   history:[],
+   lastChoice:null,
+   createdAt:Date.now(),
+   updatedAt:Date.now()
+ };
+
+ try{
+   await setDoc(doc(db,'rooms',code),initial);
+ }catch(e){
+   roomId=null;
+   showError(new Error('ERRO AO CRIAR A SALA: '+e.message));
+   return;
+ }
+
+ try{
+   await setDoc(doc(db,'roomInvites',code),{
+     roomId:code,
+     ownerUid:user.uid,
+     createdAt:Date.now()
+   });
+ }catch(e){
+   roomId=null;
+   showError(new Error('ERRO AO CRIAR O CONVITE: '+e.message));
+   return;
+ }
+
+ listenRoom(code);
 }
+
 
 async function joinRoom() {
   const p = playerDetails();
