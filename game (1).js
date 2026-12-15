@@ -132,24 +132,20 @@ async function joinRoom(){
  }catch(e){roomId=null;showError(e);}
 }
 function listenRoom(code){if(stopRoom)stopRoom();setStatus('Conectando à sala '+code+'...');stopRoom=onSnapshot(doc(db,'rooms',code),snap=>{if(!snap.exists()){showError(new Error('Esta sala não existe mais.'));return;}roomData=snap.data();renderRoom();setStatus('Conectado à sala '+code+' • sincronização ativa');},e=>showError(e));}
-function renderRoom(){
- if(!roomData)return;const players=Object.values(roomData.players||{});const me=roomData.players?.[user.uid];
- if(!me){root.innerHTML='<p>Você não está mais nesta sala.</p>';return;}
- const scene=scenes[Math.min(roomData.sceneIndex||0,scenes.length-1)];
- const playerHtml=players.map(p=>`<div class="player"><strong>${escapeHtml(p.name)}</strong> <span class="tag">${escapeHtml(p.character)}</span> ${p.uid===roomData.hostUid?'<span class="tag">Anfitrião</span>':''}</div>`).join('');
- const history=(roomData.history||[]).slice(-6).reverse().map(h=>`<div class="log-item"><strong>${escapeHtml(h.playerName)}</strong> escolheu: ${escapeHtml(h.choiceText)}</div>`).join('')||'<p class="small">As decisões da aventura aparecerão aqui.</p>';
- root.innerHTML=`<div class="row" style="align-items:center"><div><p class="eyebrow">SALA DE AVENTURA</p><div class="code">${escapeHtml(roomData.code)}</div></div><div><p class="small">Compartilhe este código com sua companheira para ela entrar na mesma história.</p><button class="secondary" id="copyCode">Copiar código</button></div></div>
- <div class="storybox"><p class="eyebrow">VIAJANTES (${players.length}/2)</p>${playerHtml}</div>
- ${players.length<2?'<div class="notice">Aguardando o segundo viajante entrar. Envie o código da sala!</div>':''}
- <div class="storybox"><div class="scene-meta">Capítulo ${Math.min((roomData.sceneIndex||0)+1,scenes.length)} • Aventura compartilhada</div><h2 class="scene-title">${escapeHtml(scene.title)}</h2><p class="story">${escapeHtml(scene.text)}</p></div>
- <p class="small">Qual será a próxima decisão, ${escapeHtml(me.name)}?</p>
- <div id="choices">${scene.choices.map(([label,key])=>`<button class="choice" data-choice="${escapeHtml(key)}" data-label="${escapeHtml(label)}">${escapeHtml(label)}</button>`).join('')}</div>
- <div class="log"><p class="eyebrow">DIÁRIO DA JORNADA</p>${history}</div>
- <button class="secondary" id="leaveRoom">Sair desta sala</button>
- <p class="small">Quando alguém escolhe, a cena avança para os dois jogadores. Evitem tocar em duas escolhas ao mesmo tempo.</p>`;
- document.getElementById('copyCode').onclick=async()=>{try{await navigator.clipboard.writeText(roomData.code);alert('Código copiado! Envie para sua companheira.');}catch{alert('Código da sala: '+roomData.code);}};
- document.querySelectorAll('[data-choice]').forEach(b=>b.onclick=()=>choose(b.dataset.choice,b.dataset.label));
- document.getElementById('leaveRoom').onclick=()=>{if(stopRoom)stopRoom();stopRoom=null;roomId=null;roomData=null;renderHome();setStatus('Você saiu da sala.');};
+
+function renderHome(){
+ root.innerHTML=`<div class="hero"><p class="eyebrow">A JORNADA COMEÇA AQUI</p><h2>Dois viajantes. Uma só aventura.</h2><p>Crie uma sala e convide seu companheiro com um código. As escolhas feitas por qualquer jogador aparecem para os dois em tempo real.</p></div>
+ <label class="field">Seu nome de aventureiro<input id="playerName" maxlength="18" placeholder="Ex.: Alucard" /></label>
+ <label class="field">Escolha seu personagem<select id="character"><option value="Alucard">Alucard</option><option value="Max">Max</option></select></label>
+ <label class="field">Escolha o capítulo inicial
+ <select id="startingChapter">
+ ${scenes.map((scene,index)=>`<option value="${index}">Capítulo ${index+1} — ${escapeHtml(scene.title)}</option>`).join('')}
+ </select></label>
+ <button id="createRoom">Criar nova aventura</button>
+ <div class="storybox"><label class="field">Já recebeu um código de convite?</label><input id="joinCode" maxlength="6" placeholder="CÓDIGO DA SALA" style="text-transform:uppercase;text-align:center;letter-spacing:4px"/><button class="secondary" id="joinRoom">Entrar na aventura</button></div>
+ <p class="small">A conexão usa autenticação anônima do Firebase. Não é necessário cadastrar e-mail.</p>`;
+ document.getElementById('createRoom').onclick=createRoom;
+ document.getElementById('joinRoom').onclick=joinRoom;
 }
 async function choose(choiceKey,choiceText){
  const expectedIndex=roomData.sceneIndex||0;const scene=scenes[Math.min(expectedIndex,scenes.length-1)];
