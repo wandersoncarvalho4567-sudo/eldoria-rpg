@@ -65,10 +65,21 @@ function renderHome(){
  document.getElementById('joinRoom').onclick=joinRoom;
 }
 function playerDetails(){const name=document.getElementById('playerName')?.value.trim();const character=document.getElementById('character')?.value;if(!name){alert('Digite seu nome de aventureiro.');return null;}return {name,character};}
-
 async function createRoom() {
   const p = playerDetails();
   if (!p) return;
+
+  const chapterSelect = document.getElementById('startingChapter');
+  const selectedChapter = Number(chapterSelect?.value);
+
+  if (
+    !Number.isInteger(selectedChapter) ||
+    selectedChapter < 0 ||
+    selectedChapter >= scenes.length
+  ) {
+    showError(new Error('Selecione um capítulo válido.'));
+    return;
+  }
 
   const code = makeCode();
   roomId = code;
@@ -83,7 +94,7 @@ async function createRoom() {
         joinedAt: Date.now()
       }
     },
-    sceneIndex: 12,
+    sceneIndex: selectedChapter,
     history: [],
     lastChoice: null,
     createdAt: Date.now(),
@@ -109,6 +120,7 @@ async function createRoom() {
     showError(e);
   }
 }
+
 async function joinRoom(){
  const p=playerDetails();if(!p)return;
  const code=(document.getElementById('joinCode').value||'').trim().toUpperCase();if(code.length!==6){alert('Digite o código de 6 letras recebido.');return;}
