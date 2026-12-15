@@ -90,14 +90,19 @@ async function createRoom(){
      [user.uid]:{
        uid:user.uid,
        ...p,
+       hp:100,
+       maxHp:100,
        joinedAt:Date.now()
      }
    },
    sceneIndex:selectedChapter,
-history:[],
-lastChoice:null,
-diceRoll:null,
-createdAt:Date.now(),
+   history:[],
+   lastChoice:null,
+   diceRoll:null,
+   inventory:[],
+   inventoryLog:[],
+   createdAt:Date.now(),
+   updatedAt:Date.now()
  };
 
  try{
@@ -122,7 +127,6 @@ createdAt:Date.now(),
 
  listenRoom(code);
 }
-
 
 async function joinRoom() {
   const p = playerDetails();
