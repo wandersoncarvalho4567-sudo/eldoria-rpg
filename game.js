@@ -173,6 +173,8 @@ async function joinRoom() {
         uid: user.uid,
         name: p.name,
         character: p.character,
+        hp: 100,
+        maxHp: 100,
         joinedAt: Date.now()
       },
       updatedAt: Date.now()
