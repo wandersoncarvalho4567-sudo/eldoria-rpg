@@ -94,10 +94,10 @@ async function createRoom(){
      }
    },
    sceneIndex:selectedChapter,
-   history:[],
-   lastChoice:null,
-   createdAt:Date.now(),
-   updatedAt:Date.now()
+history:[],
+lastChoice:null,
+diceRoll:null,
+createdAt:Date.now(),
  };
 
  try{
