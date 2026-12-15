@@ -188,32 +188,233 @@ async function joinRoom() {
 }
 
 function listenRoom(code){if(stopRoom)stopRoom();setStatus('Conectando à sala '+code+'...');stopRoom=onSnapshot(doc(db,'rooms',code),snap=>{if(!snap.exists()){showError(new Error('Esta sala não existe mais.'));return;}roomData=snap.data();renderRoom();setStatus('Conectado à sala '+code+' • sincronização ativa');},e=>showError(e));}
+
 function renderRoom(){
- if(!roomData)return;const players=Object.values(roomData.players||{});const me=roomData.players?.[user.uid];
- if(!me){root.innerHTML='<p>Você não está mais nesta sala.</p>';return;}
- const scene=scenes[Math.min(roomData.sceneIndex||0,scenes.length-1)];
- const playerHtml=players.map(p=>`<div class="player"><strong>${escapeHtml(p.name)}</strong> <span class="tag">${escapeHtml(p.character)}</span> ${p.uid===roomData.hostUid?'<span class="tag">Anfitrião</span>':''}</div>`).join('');
- const history=(roomData.history||[]).slice(-6).reverse().map(h=>`<div class="log-item"><strong>${escapeHtml(h.playerName)}</strong> escolheu: ${escapeHtml(h.choiceText)}</div>`).join('')||'<p class="small">As decisões da aventura aparecerão aqui.</p>';
- root.innerHTML=`<div class="row" style="align-items:center"><div><p class="eyebrow">SALA DE AVENTURA</p><div class="code">${escapeHtml(roomData.code)}</div></div><div><p class="small">Compartilhe este código com sua companheira para ela entrar na mesma história.</p><button class="secondary" id="copyCode">Copiar código</button></div></div>
- <div class="storybox"><p class="eyebrow">VIAJANTES (${players.length}/2)</p>${playerHtml}</div>
+ if(!roomData)return;
+
+ const players=Object.values(roomData.players||{});
+ const me=roomData.players?.[user.uid];
+
+ if(!me){
+  root.innerHTML='<p>Você não está mais nesta sala.</p>';
+  return;
+ }
+
+ const sceneIndex=roomData.sceneIndex||0;
+ const scene=scenes[Math.min(sceneIndex,scenes.length-1)];
+ const dice=roomData.diceRoll;
+ const hasRoll=dice && dice.sceneIndex===sceneIndex;
+
+ const playerHtml=players.map(p=>
+  `<div class="player"><strong>${escapeHtml(p.name)}</strong> <span class="tag">${escapeHtml(p.character)}</span> ${p.uid===roomData.hostUid?'<span class="tag">Anfitrião</span>':''}</div>`
+ ).join('');
+
+ const history=(roomData.history||[]).slice(-6).reverse().map(h=>
+  `<div class="log-item">
+    <strong>${escapeHtml(h.playerName)}</strong> escolheu: ${escapeHtml(h.choiceText)}
+    ${h.diceValue?`<p class="small">🎲 D20: ${h.diceValue} — ${escapeHtml(h.diceOutcome||'')}</p>`:''}
+  </div>`
+ ).join('')||'<p class="small">As decisões da aventura aparecerão aqui.</p>';
+
+ const diceHtml=hasRoll
+  ? `<div class="storybox">
+      <p class="eyebrow">RESULTADO DO D20</p>
+      <h2 class="scene-title">🎲 ${dice.value}</h2>
+      <p><strong>${escapeHtml(dice.playerName)}</strong> rolou os dados.</p>
+      <p>${diceOutcome(dice.value)}</p>
+     </div>`
+  : `<div class="storybox">
+      <p class="eyebrow">DESTINO DOS VIAJANTES</p>
+      <h2 class="scene-title">🎲 D20</h2>
+      <p>Antes de escolher, um dos viajantes precisa rolar os dados.</p>
+      <button id="rollDice">Rolar os dados</button>
+     </div>`;
+
+ root.innerHTML=`
+ <div class="row" style="align-items:center">
+  <div>
+   <p class="eyebrow">SALA DE AVENTURA</p>
+   <div class="code">${escapeHtml(roomData.code)}</div>
+  </div>
+  <div>
+   <p class="small">Compartilhe este código com seu companheiro.</p>
+   <button class="secondary" id="copyCode">Copiar código</button>
+  </div>
+ </div>
+
+ <div class="storybox">
+  <p class="eyebrow">VIAJANTES (${players.length}/2)</p>
+  ${playerHtml}
+ </div>
+
  ${players.length<2?'<div class="notice">Aguardando o segundo viajante entrar. Envie o código da sala!</div>':''}
- <div class="storybox"><div class="scene-meta">Capítulo ${Math.min((roomData.sceneIndex||0)+1,scenes.length)} • Aventura compartilhada</div><h2 class="scene-title">${escapeHtml(scene.title)}</h2><p class="story">${escapeHtml(scene.text)}</p></div>
- <p class="small">Qual será a próxima decisão, ${escapeHtml(me.name)}?</p>
- <div id="choices">${scene.choices.map(([label,key])=>`<button class="choice" data-choice="${escapeHtml(key)}" data-label="${escapeHtml(label)}">${escapeHtml(label)}</button>`).join('')}</div>
- <div class="log"><p class="eyebrow">DIÁRIO DA JORNADA</p>${history}</div>
+
+ <div class="storybox">
+  <div class="scene-meta">Capítulo ${sceneIndex+1} • Aventura compartilhada</div>
+  <h2 class="scene-title">${escapeHtml(scene.title)}</h2>
+  <p class="story">${escapeHtml(scene.text)}</p>
+ </div>
+
+ ${diceHtml}
+
+ <p class="small">${hasRoll?'A rolagem foi concluída. Os dois podem escolher.':'Aguardando a rolagem dos dados.'}</p>
+
+ <div id="choices">
+  ${scene.choices.map(([label,key])=>
+   `<button class="choice" data-choice="${escapeHtml(key)}" data-label="${escapeHtml(label)}" ${hasRoll?'':'disabled'}>${escapeHtml(label)}</button>`
+  ).join('')}
+ </div>
+
+ <div class="log">
+  <p class="eyebrow">DIÁRIO DA JORNADA</p>
+  ${history}
+ </div>
+
  <button class="secondary" id="leaveRoom">Sair desta sala</button>
- <p class="small">Quando alguém escolhe, a cena avança para os dois jogadores. Evitem tocar em duas escolhas ao mesmo tempo.</p>`;
- document.getElementById('copyCode').onclick=async()=>{try{await navigator.clipboard.writeText(roomData.code);alert('Código copiado! Envie para sua companheira.');}catch{alert('Código da sala: '+roomData.code);}};
- document.querySelectorAll('[data-choice]').forEach(b=>b.onclick=()=>choose(b.dataset.choice,b.dataset.label));
- document.getElementById('leaveRoom').onclick=()=>{if(stopRoom)stopRoom();stopRoom=null;roomId=null;roomData=null;renderHome();setStatus('Você saiu da sala.');};
+ <p class="small">As rolagens e decisões são compartilhadas entre os viajantes.</p>
+ `;
+
+ document.getElementById('copyCode').onclick=async()=>{
+  try{
+   await navigator.clipboard.writeText(roomData.code);
+   alert('Código copiado! Envie para seu companheiro.');
+  }catch{
+   alert('Código da sala: '+roomData.code);
+  }
+ };
+
+ const rollButton=document.getElementById('rollDice');
+ if(rollButton)rollButton.onclick=rollDice;
+
+ document.querySelectorAll('[data-choice]').forEach(b=>
+  b.onclick=()=>choose(b.dataset.choice,b.dataset.label)
+ );
+
+ document.getElementById('leaveRoom').onclick=()=>{
+  if(stopRoom)stopRoom();
+  stopRoom=null;
+  roomId=null;
+  roomData=null;
+  renderHome();
+  setStatus('Você saiu da sala.');
+ };
 }
-async function choose(choiceKey,choiceText){
- const expectedIndex=roomData.sceneIndex||0;const scene=scenes[Math.min(expectedIndex,scenes.length-1)];
- document.querySelectorAll('[data-choice]').forEach(b=>b.disabled=true);
+function diceOutcome(value){
+ if(value===1)return '💀 FALHA CRÍTICA! Uma grande complicação ameaça os dois viajantes.';
+ if(value<=9)return '⚠️ FALHA! O destino coloca obstáculos no caminho.';
+ if(value<=14)return '🛡️ SUCESSO PARCIAL! Vocês avançam, mas existe um preço.';
+ if(value<=19)return '⚔️ SUCESSO! Os dois viajantes conseguem uma vantagem.';
+ return '👑 SUCESSO CRÍTICO! Uma conquista extraordinária para os dois!';
+}
+
+async function rollDice(){
+ if(!roomData||!roomId||!user)return;
+
+ const expectedIndex=roomData.sceneIndex||0;
+
  try{
-  await runTransaction(db,async tx=>{const ref=doc(db,'rooms',roomId);const snap=await tx.get(ref);if(!snap.exists())throw new Error('Sala não encontrada.');const data=snap.data();if((data.sceneIndex||0)!==expectedIndex)throw new Error('A outra pessoa acabou de escolher. A história já foi atualizada!');const player=data.players?.[user.uid];if(!player)throw new Error('Você não faz parte desta sala.');const history=[...(data.history||[]),{sceneTitle:scene.title,choiceKey,choiceText,playerName:player.name,playerUid:user.uid,at:Date.now()}];const nextIndex=choiceKey==='end'?scenes.length-1:Math.min(expectedIndex+1,scenes.length-1);tx.update(ref,{sceneIndex:nextIndex,history,lastChoice:{choiceKey,choiceText,playerName:player.name,playerUid:user.uid},updatedAt:Date.now()});
+  const value=Math.floor(Math.random()*20)+1;
+
+  await runTransaction(db,async tx=>{
+   const ref=doc(db,'rooms',roomId);
+   const snap=await tx.get(ref);
+
+   if(!snap.exists())throw new Error('Sala não encontrada.');
+
+   const data=snap.data();
+
+   if((data.sceneIndex||0)!==expectedIndex)
+    throw new Error('O capítulo já foi atualizado.');
+
+   if(!data.players?.[user.uid])
+    throw new Error('Você não faz parte desta sala.');
+
+   if(data.diceRoll)
+    throw new Error('Os dados já foram rolados neste capítulo.');
+
+   const player=data.players[user.uid];
+
+   tx.update(ref,{
+    diceRoll:{
+     value,
+     playerUid:user.uid,
+     playerName:player.name,
+     sceneIndex:expectedIndex,
+     at:Date.now()
+    },
+    updatedAt:Date.now()
+   });
   });
- }catch(e){showError(e);if(roomData)renderRoom();}
+
+ }catch(e){
+  showError(e);
+  if(roomData)renderRoom();
+ }
+}
+
+async function choose(choiceKey,choiceText){
+ const expectedIndex=roomData.sceneIndex||0;
+ const scene=scenes[Math.min(expectedIndex,scenes.length-1)];
+
+ document.querySelectorAll('[data-choice]').forEach(b=>b.disabled=true);
+
+ try{
+  await runTransaction(db,async tx=>{
+   const ref=doc(db,'rooms',roomId);
+   const snap=await tx.get(ref);
+
+   if(!snap.exists())throw new Error('Sala não encontrada.');
+
+   const data=snap.data();
+
+   if((data.sceneIndex||0)!==expectedIndex)
+    throw new Error('A outra pessoa acabou de escolher. A história já foi atualizada!');
+
+   const player=data.players?.[user.uid];
+
+   if(!player)throw new Error('Você não faz parte desta sala.');
+
+   const dice=data.diceRoll;
+
+   if(!dice||dice.sceneIndex!==expectedIndex)
+    throw new Error('É necessário rolar os dados antes de escolher.');
+
+   const history=[
+    ...(data.history||[]),
+    {
+     sceneTitle:scene.title,
+     choiceKey,
+     choiceText,
+     playerName:player.name,
+     playerUid:user.uid,
+     diceValue:dice.value,
+     diceOutcome:diceOutcome(dice.value),
+     at:Date.now()
+    }
+   ];
+
+   const nextIndex=choiceKey==='end'
+    ?scenes.length-1
+    :Math.min(expectedIndex+1,scenes.length-1);
+
+   tx.update(ref,{
+    sceneIndex:nextIndex,
+    history,
+    lastChoice:{
+     choiceKey,
+     choiceText,
+     playerName:player.name,
+     playerUid:user.uid
+    },
+    diceRoll:null,
+    updatedAt:Date.now()
+   });
+  });
+
+ }catch(e){
+  showError(e);
+  if(roomData)renderRoom();
+ }
 }
 setStatus('Autenticando jogador...');
 signInAnonymously(auth).catch(e=>{setStatus('Falha na autenticação.');showError(e);});
