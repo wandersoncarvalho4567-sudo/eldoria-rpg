@@ -195,7 +195,6 @@ async function joinRoom() {
 
 function listenRoom(code){if(stopRoom)stopRoom();setStatus('Conectando à sala '+code+'...');stopRoom=onSnapshot(doc(db,'rooms',code),snap=>{if(!snap.exists()){showError(new Error('Esta sala não existe mais.'));return;}roomData=snap.data();renderRoom();setStatus('Conectado à sala '+code+' • sincronização ativa');},e=>showError(e));}
 
-
 function renderRoom(){
  if(!roomData)return;
 
@@ -235,15 +234,28 @@ function renderRoom(){
  }).join('');
 
  const inventory=Array.isArray(roomData.inventory)?roomData.inventory:[];
+ const usedItems=Array.isArray(roomData.usedItems)?roomData.usedItems:[];
+ const myHp=Number.isFinite(me.hp)?me.hp:100;
+ const myMaxHp=Number.isFinite(me.maxHp)?me.maxHp:100;
 
  const inventoryHtml=inventory.length
-  ? inventory.map(item=>`
-     <div class="log-item">
-      <strong>🎒 ${escapeHtml(item.name||item.itemName||'Item desconhecido')}</strong>
-      <p class="small">${escapeHtml(item.description||'Item coletado durante a aventura.')}</p>
-      <p class="small">Quantidade: ${Number(item.quantity)||1}</p>
-     </div>
-    `).join('')
+  ? inventory.map(item=>{
+     const used=usedItems.includes(item.id);
+     const isPotion=item.type==='pocao';
+
+     return `
+      <div class="log-item">
+       <strong>🎒 ${escapeHtml(item.name||item.itemName||'Item desconhecido')}</strong>
+       <p class="small">${escapeHtml(item.description||'Item coletado durante a aventura.')}</p>
+       <p class="small">Quantidade: ${Number(item.quantity)||1}</p>
+       ${isPotion
+        ? used
+          ? '<p class="small">✓ Poção utilizada</p>'
+          : `<button class="secondary" data-use-item="${escapeHtml(item.id||'')}" ${myHp>=myMaxHp?'disabled':''}>USAR POÇÃO (+25 HP)</button>`
+        : ''}
+      </div>
+     `;
+    }).join('')
   : '<p class="small">Ainda não encontramos itens. Nossa jornada está apenas começando!</p>';
 
  const inventoryLog=(Array.isArray(roomData.inventoryLog)?roomData.inventoryLog:[])
@@ -345,6 +357,10 @@ function renderRoom(){
   b.onclick=()=>choose(b.dataset.choice,b.dataset.label)
  );
 
+ document.querySelectorAll('[data-use-item]').forEach(b=>
+  b.onclick=()=>useItem(b.dataset.useItem)
+ );
+
  document.getElementById('leaveRoom').onclick=()=>{
   if(stopRoom)stopRoom();
   stopRoom=null;
@@ -354,6 +370,59 @@ function renderRoom(){
   setStatus('Você saiu da sala.');
  };
 }
+
+async function useItem(itemId){
+ if(!roomData||!roomId||!user)return;
+
+ try{
+  await runTransaction(db,async tx=>{
+   const ref=doc(db,'rooms',roomId);
+   const snap=await tx.get(ref);
+
+   if(!snap.exists())
+    throw new Error('Sala não encontrada.');
+
+   const data=snap.data();
+   const player=data.players?.[user.uid];
+
+   if(!player)
+    throw new Error('Você não faz parte desta sala.');
+
+   const inventory=Array.isArray(data.inventory)?data.inventory:[];
+   const usedItems=Array.isArray(data.usedItems)?data.usedItems:[];
+
+   const item=inventory.find(i=>i.id===itemId);
+
+   if(!item)
+    throw new Error('Item não encontrado no inventário.');
+
+   if(item.type!=='pocao')
+    throw new Error('Este item não é uma poção.');
+
+   if(usedItems.includes(itemId))
+    throw new Error('Esta poção já foi utilizada.');
+
+   const currentHp=Number.isFinite(player.hp)?player.hp:100;
+   const maxHp=Number.isFinite(player.maxHp)?player.maxHp:100;
+
+   if(currentHp>=maxHp)
+    throw new Error('Sua vida já está completa!');
+
+   const newHp=Math.min(maxHp,currentHp+25);
+
+   tx.update(ref,{
+    [`players.${user.uid}.hp`]:newHp,
+    usedItems:[...usedItems,itemId],
+    updatedAt:Date.now()
+   });
+  });
+
+ }catch(e){
+  showError(e);
+  if(roomData)renderRoom();
+ }
+}
+
 function diceOutcome(value){
  if(value===1)return '💀 FALHA CRÍTICA! Uma grande complicação ameaça os dois viajantes.';
  if(value<=9)return '⚠️ FALHA! O destino coloca obstáculos no caminho.';
@@ -406,8 +475,6 @@ async function rollDice(){
   if(roomData)renderRoom();
  }
 }
-
-
 async function choose(choiceKey,choiceText){
  const expectedIndex=roomData.sceneIndex||0;
  const scene=scenes[Math.min(expectedIndex,scenes.length-1)];
