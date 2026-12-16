@@ -485,11 +485,56 @@ async function choose(choiceKey,choiceText){
     }
    ];
 
+   const inventory=[...(data.inventory||[])];
+   const inventoryLog=[...(data.inventoryLog||[])];
+
+   let reward=null;
+
+   if(dice.value>=15&&dice.value<=19){
+    reward={
+     name:'Poção de Cura',
+     description:'Restaura 25 pontos de vida.',
+     type:'pocao'
+    };
+   }else if(dice.value===20){
+    reward={
+     name:'Relíquia de Eldoria',
+     description:'Uma relíquia antiga encontrada durante a aventura.',
+     type:'reliquia'
+    };
+   }
+
+   if(reward){
+    const itemId=`item_${Date.now()}_${user.uid}`;
+    const itemTime=Date.now();
+
+    inventory.push({
+     id:itemId,
+     name:reward.name,
+     description:reward.description,
+     quantity:1,
+     type:reward.type,
+     addedByUid:user.uid,
+     addedByName:player.name,
+     at:itemTime
+    });
+
+    inventoryLog.push({
+     itemId,
+     itemName:reward.name,
+     action:'Encontrou',
+     quantity:1,
+     playerUid:user.uid,
+     playerName:player.name,
+     at:itemTime
+    });
+   }
+
    const nextIndex=choiceKey==='end'
     ?scenes.length-1
     :Math.min(expectedIndex+1,scenes.length-1);
 
-   tx.update(ref,{
+   const updateData={
     players,
     sceneIndex:nextIndex,
     history,
@@ -501,7 +546,14 @@ async function choose(choiceKey,choiceText){
     },
     diceRoll:null,
     updatedAt:Date.now()
-   });
+   };
+
+   if(reward){
+    updateData.inventory=inventory;
+    updateData.inventoryLog=inventoryLog;
+   }
+
+   tx.update(ref,updateData);
   });
 
  }catch(e){
