@@ -101,6 +101,7 @@ async function createRoom(){
    diceRoll:null,
    inventory:[],
    inventoryLog:[],
+   usedItems:[],
    createdAt:Date.now(),
    updatedAt:Date.now()
  };
@@ -127,7 +128,6 @@ async function createRoom(){
 
  listenRoom(code);
 }
-
 async function joinRoom() {
   const p = playerDetails();
   if (!p) return;
